@@ -82,19 +82,8 @@ func edit(cmd *cobra.Command, args []string) {
 	}()
 	cmdutil.ExitIfError(err)
 
-	var (
-		isADF        bool
-		originalBody string
-	)
-
-	if issue.Fields.Description != nil {
-		if adfBody, ok := issue.Fields.Description.(*adf.ADF); ok {
-			isADF = true
-			originalBody = adf.NewTranslator(adfBody, adf.NewJiraMarkdownTranslator()).Translate()
-		} else {
-			originalBody = issue.Fields.Description.(string)
-		}
-	}
+	_, isADF := issue.Fields.Description.(*adf.ADF)
+	originalBody := editableBody(issue.Fields.Description, params.bodyFormat)
 
 	cmdutil.ExitIfError(ec.askQuestions(issue, originalBody))
 
@@ -140,10 +129,12 @@ func edit(cmd *cobra.Command, args []string) {
 		s := cmdutil.Info("Updating an issue...")
 		defer s.Stop()
 
-		body := params.body
+		// By default, convert Markdown only if Jira returned the description as ADF.
+		defaultFormat := jira.BodyFormatJira
 		if isADF {
-			body = md.ToJiraMD(body)
+			defaultFormat = jira.BodyFormatMarkdown
 		}
+		body := params.bodyFormat.Or(defaultFormat).Render(params.body)
 
 		parent := cmdutil.GetJiraIssueKey(project, params.parentIssueKey)
 		if parent == "" && issue.Fields.Parent != nil {
@@ -308,6 +299,7 @@ type editParams struct {
 	parentIssueKey  string
 	summary         string
 	body            string
+	bodyFormat      jira.BodyFormat
 	priority        string
 	assignee        string
 	labels          []string
@@ -365,6 +357,7 @@ func parseArgsAndFlags(flags query.FlagParser, args []string, project string) *e
 		parentIssueKey:  parentIssueKey,
 		summary:         summary,
 		body:            body,
+		bodyFormat:      cmdcommon.GetBodyFormat(flags),
 		priority:        priority,
 		assignee:        assignee,
 		labels:          labels,
@@ -376,6 +369,24 @@ func parseArgsAndFlags(flags query.FlagParser, args []string, project string) *e
 		noInput:         noInput,
 		debug:           debug,
 	}
+}
+
+// editableBody returns the current description as text for the editor.
+// With BodyFormatMarkdown, the text is Markdown. Else, it is Jira wiki markup.
+func editableBody(description interface{}, format jira.BodyFormat) string {
+	switch v := description.(type) {
+	case *adf.ADF:
+		if format == jira.BodyFormatMarkdown {
+			return adf.NewTranslator(v, adf.NewMarkdownTranslator()).Translate()
+		}
+		return adf.NewTranslator(v, adf.NewJiraMarkdownTranslator()).Translate()
+	case string:
+		if format == jira.BodyFormatMarkdown {
+			return md.FromJiraMD(v)
+		}
+		return v
+	}
+	return ""
 }
 
 func getMetadataQuestions(meta []string, issue *jira.Issue) []*survey.Question {
@@ -447,6 +458,7 @@ func setFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("parent", "P", "", `Link to a parent key`)
 	cmd.Flags().StringP("summary", "s", "", "Edit summary or title")
 	cmd.Flags().StringP("body", "b", "", "Edit description")
+	cmdcommon.SetBodyFormatFlag(cmd, "body")
 	cmd.Flags().StringP("priority", "y", "", "Edit priority")
 	cmd.Flags().StringP("assignee", "a", "", "Edit assignee (email or display name)")
 	cmd.Flags().StringArrayP("label", "l", []string{}, "Append labels")

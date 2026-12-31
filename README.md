@@ -347,6 +347,23 @@ $ echo "Description from stdin" | jira issue create -s"Summary" -tTask
 ![Markdown render preview](.github/assets/markdown.jpg)
 > The preview above shows a Markdown template passed in JiraCLI and how it is rendered in the Jira UI.
 
+##### Body format
+Use the `--body-format` flag to control how JiraCLI converts a description or comment before it sends it to Jira:
+
+- `default` keeps the existing behavior of the command.
+- `markdown` always converts Markdown to Jira wiki markup.
+- `jira` sends the text unchanged. Use it if the text is already in Jira wiki markup.
+
+The flag works with `issue create`, `epic create`, `issue edit`, `issue comment add`, `issue worklog add`, and `issue move`.
+
+```sh
+# Send Jira wiki markup without conversion
+$ jira issue comment add ISSUE-1 "h2. Release notes" --body-format jira
+
+# Always convert Markdown, also for local installations
+$ jira issue edit ISSUE-1 -b"## Steps" --body-format markdown --no-input
+```
+
 #### Edit
 The `edit` command lets you edit an issue.
 

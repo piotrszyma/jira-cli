@@ -57,6 +57,7 @@ func NewCmdWorklogAdd() *cobra.Command {
 	cmd.Flags().String("started", "", "The datetime on which the worklog effort was started, eg: 2022-01-01 09:30:00")
 	cmd.Flags().String("timezone", "UTC", "The timezone to use for the started date in IANA timezone format, eg: Europe/Berlin")
 	cmd.Flags().String("comment", "", "Comment about the worklog")
+	cmdcommon.SetBodyFormatFlag(&cmd, "--comment")
 	cmd.Flags().String("new-estimate", "", "the new estimate for the backlog to be completed by")
 	cmd.Flags().Bool("no-input", false, "Disable prompt for non-required fields")
 
@@ -101,7 +102,10 @@ func add(cmd *cobra.Command, args []string) {
 		s := cmdutil.Info("Adding a worklog")
 		defer s.Stop()
 
-		return client.AddIssueWorklog(ac.params.issueKey, ac.params.started, ac.params.timeSpent, ac.params.comment, ac.params.newEstimate)
+		return client.AddIssueWorklogWithFormat(
+			ac.params.issueKey, ac.params.started, ac.params.timeSpent,
+			ac.params.comment, ac.params.newEstimate, ac.params.bodyFormat,
+		)
 	}()
 	cmdutil.ExitIfError(err)
 
@@ -117,6 +121,7 @@ type addParams struct {
 	timezone    string
 	timeSpent   string
 	comment     string
+	bodyFormat  jira.BodyFormat
 	newEstimate string
 	noInput     bool
 	debug       bool
@@ -160,6 +165,7 @@ func parseArgsAndFlags(args []string, flags query.FlagParser) *addParams {
 		timezone:    timezone,
 		timeSpent:   timeSpent,
 		comment:     comment,
+		bodyFormat:  cmdcommon.GetBodyFormat(flags),
 		newEstimate: newEstimate,
 		noInput:     noInput,
 		debug:       debug,

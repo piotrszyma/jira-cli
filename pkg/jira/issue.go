@@ -12,7 +12,6 @@ import (
 
 	"github.com/ankitpokhrel/jira-cli/pkg/adf"
 	"github.com/ankitpokhrel/jira-cli/pkg/jira/filter"
-	"github.com/ankitpokhrel/jira-cli/pkg/md"
 )
 
 const (
@@ -310,8 +309,16 @@ type issueCommentRequest struct {
 }
 
 // AddIssueComment adds comment to an issue using POST /issue/{key}/comment endpoint.
+// The comment is converted from Markdown to Jira wiki markup.
 func (c *Client) AddIssueComment(key, comment string, internal bool) error {
-	body, err := json.Marshal(&issueCommentRequest{Body: md.ToJiraMD(comment), Properties: []issueCommentProperty{{Key: "sd.public.comment", Value: issueCommentPropertyValue{Internal: internal}}}})
+	return c.AddIssueCommentWithFormat(key, comment, internal, BodyFormatDefault)
+}
+
+// AddIssueCommentWithFormat adds comment to an issue using POST /issue/{key}/comment endpoint.
+// BodyFormatDefault converts the comment from Markdown, same as AddIssueComment.
+func (c *Client) AddIssueCommentWithFormat(key, comment string, internal bool, format BodyFormat) error {
+	comment = format.Or(BodyFormatMarkdown).Render(comment)
+	body, err := json.Marshal(&issueCommentRequest{Body: comment, Properties: []issueCommentProperty{{Key: "sd.public.comment", Value: issueCommentPropertyValue{Internal: internal}}}})
 	if err != nil {
 		return err
 	}
@@ -343,10 +350,17 @@ type issueWorklogRequest struct {
 
 // AddIssueWorklog adds worklog to an issue using POST /issue/{key}/worklog endpoint.
 // Leave param `started` empty to use the server's current datetime as start date.
+// The comment is converted from Markdown to Jira wiki markup.
 func (c *Client) AddIssueWorklog(key, started, timeSpent, comment, newEstimate string) error {
+	return c.AddIssueWorklogWithFormat(key, started, timeSpent, comment, newEstimate, BodyFormatDefault)
+}
+
+// AddIssueWorklogWithFormat adds worklog to an issue using POST /issue/{key}/worklog endpoint.
+// BodyFormatDefault converts the comment from Markdown, same as AddIssueWorklog.
+func (c *Client) AddIssueWorklogWithFormat(key, started, timeSpent, comment, newEstimate string, format BodyFormat) error {
 	worklogReq := issueWorklogRequest{
 		TimeSpent: timeSpent,
-		Comment:   md.ToJiraMD(comment),
+		Comment:   format.Or(BodyFormatMarkdown).Render(comment),
 	}
 	if started != "" {
 		worklogReq.Started = started

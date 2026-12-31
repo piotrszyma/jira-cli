@@ -55,6 +55,7 @@ func NewCmdCommentAdd() *cobra.Command {
 
 	cmd.Flags().Bool("web", false, "Open issue in web browser after adding comment")
 	cmd.Flags().StringP("template", "T", "", "Path to a file to read comment body from")
+	cmdcommon.SetBodyFormatFlag(&cmd, "the comment body")
 	cmd.Flags().Bool("no-input", false, "Disable prompt for non-required fields")
 	cmd.Flags().Bool("internal", false, "Make comment internal")
 
@@ -103,7 +104,7 @@ func add(cmd *cobra.Command, args []string) {
 		s := cmdutil.Info("Adding comment")
 		defer s.Stop()
 
-		return client.AddIssueComment(ac.params.issueKey, ac.params.body, ac.params.internal)
+		return client.AddIssueCommentWithFormat(ac.params.issueKey, ac.params.body, ac.params.internal, ac.params.bodyFormat)
 	}()
 	cmdutil.ExitIfError(err)
 
@@ -119,12 +120,13 @@ func add(cmd *cobra.Command, args []string) {
 }
 
 type addParams struct {
-	issueKey string
-	body     string
-	template string
-	noInput  bool
-	internal bool
-	debug    bool
+	issueKey   string
+	body       string
+	bodyFormat jira.BodyFormat
+	template   string
+	noInput    bool
+	internal   bool
+	debug      bool
 }
 
 func parseArgsAndFlags(args []string, flags query.FlagParser) *addParams {
@@ -151,12 +153,13 @@ func parseArgsAndFlags(args []string, flags query.FlagParser) *addParams {
 	cmdutil.ExitIfError(err)
 
 	return &addParams{
-		issueKey: issueKey,
-		body:     body,
-		template: template,
-		noInput:  noInput,
-		internal: internal,
-		debug:    debug,
+		issueKey:   issueKey,
+		body:       body,
+		bodyFormat: cmdcommon.GetBodyFormat(flags),
+		template:   template,
+		noInput:    noInput,
+		internal:   internal,
+		debug:      debug,
 	}
 }
 

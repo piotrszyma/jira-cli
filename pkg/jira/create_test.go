@@ -82,6 +82,25 @@ func TestCreate(t *testing.T) {
 	assert.Error(t, &ErrUnexpectedResponse{}, err)
 }
 
+func TestCreateWithJiraBodyFormatSendsDescriptionUnchanged(t *testing.T) {
+	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Bug"},` +
+		`"summary":"Test bug","description":"h1. Wiki title\n**literal**"}}`
+	testServer := createTestServer{code: 201}
+	server := testServer.serve(t, expectedBody)
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+
+	_, err := client.CreateV2(&CreateRequest{
+		Project:    "TEST",
+		IssueType:  "Bug",
+		Summary:    "Test bug",
+		Body:       "h1. Wiki title\n**literal**",
+		BodyFormat: BodyFormatJira,
+	})
+	assert.NoError(t, err)
+}
+
 func TestCreateSubtask(t *testing.T) {
 	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Sub-task"},` +
 		`"parent":{"key":"TEST-123"},"summary":"Test sub-task","description":"Test description"}}`

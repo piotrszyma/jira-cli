@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/ankitpokhrel/jira-cli/pkg/adf"
-	"github.com/ankitpokhrel/jira-cli/pkg/md"
 )
 
 // CreateResponse struct holds response from POST /issue endpoint.
@@ -24,9 +23,12 @@ type CreateRequest struct {
 	IssueType string
 	// ParentIssueKey sets the parent for Cloud issues and sub-tasks.
 	// For classic projects on local installations, it sets the epic link.
-	ParentIssueKey   string
-	Summary          string
-	Body             interface{} // string in v1/v2 and adf.ADF in v3
+	ParentIssueKey string
+	Summary        string
+	Body           interface{} // string in v1/v2 and adf.ADF in v3
+	// BodyFormat is the format of a string Body.
+	// BodyFormatDefault converts the body from Markdown.
+	BodyFormat       BodyFormat
 	Reporter         string
 	Assignee         string
 	Priority         string
@@ -146,7 +148,7 @@ func (*Client) getRequestData(req *CreateRequest) *createRequest {
 
 	switch v := req.Body.(type) {
 	case string:
-		cf.Description = md.ToJiraMD(v)
+		cf.Description = req.BodyFormat.Or(BodyFormatMarkdown).Render(v)
 	case *adf.ADF:
 		cf.Description = v
 	}

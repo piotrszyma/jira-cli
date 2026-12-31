@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/viper"
 
 	"github.com/ankitpokhrel/jira-cli/api"
+	"github.com/ankitpokhrel/jira-cli/internal/cmdcommon"
 	"github.com/ankitpokhrel/jira-cli/internal/cmdutil"
 	"github.com/ankitpokhrel/jira-cli/internal/query"
 	"github.com/ankitpokhrel/jira-cli/pkg/jira"
@@ -41,6 +42,7 @@ STATE		State you want to transition the issue to`,
 	cmd.Flags().SortFlags = false
 
 	cmd.Flags().String("comment", "", "Add comment to the issue")
+	cmdcommon.SetBodyFormatFlag(&cmd, "--comment")
 	cmd.Flags().StringP("assignee", "a", "", "Assign issue to a user")
 	cmd.Flags().StringP("resolution", "R", "", "Set resolution")
 	cmd.Flags().Bool("web", false, "Open issue in web browser after successful transition")
@@ -100,7 +102,7 @@ func move(cmd *cobra.Command, args []string) {
 			}{
 				{Add: struct {
 					Body string `json:"body"`
-				}{Body: mc.params.comment}},
+				}{Body: mc.params.bodyFormat.Or(jira.BodyFormatJira).Render(mc.params.comment)}},
 			}
 		}
 
@@ -131,6 +133,7 @@ type moveParams struct {
 	key        string
 	state      string
 	comment    string
+	bodyFormat jira.BodyFormat
 	assignee   string
 	resolution string
 	debug      bool
@@ -163,6 +166,7 @@ func parseArgsAndFlags(flags query.FlagParser, args []string, project string) *m
 		key:        key,
 		state:      state,
 		comment:    comment,
+		bodyFormat: cmdcommon.GetBodyFormat(flags),
 		assignee:   assignee,
 		resolution: resolution,
 		debug:      debug,
